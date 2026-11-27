@@ -82,6 +82,7 @@ class InversionProyectoModel {
   final double? f2;
   final double? f3;
   final double? f4;
+  final double? f5;
   final double? costoM2Construccion;
   final double? costoM2ConTierra;
   final double? costoM2Total;
@@ -113,6 +114,7 @@ class InversionProyectoModel {
     this.f2,
     this.f3,
     this.f4,
+    this.f5,
     this.costoM2Construccion,
     this.costoM2ConTierra,
     this.costoM2Total,
@@ -133,16 +135,17 @@ class InversionProyectoModel {
 
     final totalInv = _toDouble(json['total_invertido'] ?? json['total_con_financieros'] ?? (terr + constr + (fin ?? 0.0)));
     
-    // Total de las áreas = Área Total Terreno (si existe) o Bodega + Patio
+    // Total de las áreas = Bodega + Patio (o Bodega si Patio no existe)
     final double? parsedAreaTotal = _toNullableDouble(json['area_total'] ?? json['area_total_m2']);
-    final double areaTot = (areaTerr != null && areaTerr > 0) ? areaTerr : (parsedAreaTotal ?? ((bodega ?? 0.0) + (patio ?? 0.0)));
+    final double areaTot = parsedAreaTotal ?? ((bodega ?? 0.0) + (patio ?? 0.0));
     final double totAreas = areaTot > 0 ? areaTot : (bodega ?? 0.0);
 
-    // 4 Fórmulas de cálculo de costo por metro cuadrado ($/m²):
+    // 5 Fórmulas de cálculo de costo por metro cuadrado ($/m²):
     final f1Val = bodega != null && bodega > 0 ? ((constr + terr) / bodega) : _toNullableDouble(json['costo_m2_f1'] ?? json['f1']);
     final f2Val = totAreas > 0 ? ((constr + terr) / totAreas) : _toNullableDouble(json['costo_m2_f2'] ?? json['f2']);
     final f3Val = totAreas > 0 ? (constr / totAreas) : _toNullableDouble(json['costo_m2_f3'] ?? json['f3']);
     final f4Val = totAreas > 0 ? ((constr + terr + (fin ?? 0.0)) / totAreas) : _toNullableDouble(json['costo_m2_f4'] ?? json['f4']);
+    final f5Val = areaTerr != null && areaTerr > 0 ? ((constr + terr + (fin ?? 0.0)) / areaTerr) : _toNullableDouble(json['costo_m2_f5'] ?? json['f5']);
 
     // Identificación de fórmula principal
     final rawFormula = json['formula_principal'];
@@ -151,17 +154,20 @@ class InversionProyectoModel {
     double? principalVal;
     String principalLabel = 'F1 · Constr. / Área Constr.';
     if (formulaP == 1) {
-      principalVal = f1Val ?? f2Val ?? f3Val ?? f4Val;
+      principalVal = f1Val ?? f2Val ?? f3Val ?? f4Val ?? f5Val;
       principalLabel = 'F1 · Constr. / Área Constr.';
     } else if (formulaP == 2) {
-      principalVal = f2Val ?? f1Val ?? f3Val ?? f4Val;
+      principalVal = f2Val ?? f1Val ?? f3Val ?? f4Val ?? f5Val;
       principalLabel = 'F2 · (Constr. + Terreno) / Total Áreas';
     } else if (formulaP == 3) {
-      principalVal = f3Val ?? f1Val ?? f2Val ?? f4Val;
+      principalVal = f3Val ?? f1Val ?? f2Val ?? f4Val ?? f5Val;
       principalLabel = 'F3 · Constr. / Total Áreas';
     } else if (formulaP == 4) {
-      principalVal = f4Val ?? f2Val ?? f1Val ?? f3Val;
+      principalVal = f4Val ?? f2Val ?? f1Val ?? f3Val ?? f5Val;
       principalLabel = 'F4 · (Constr. + Terreno + Fin.) / Total Áreas';
+    } else if (formulaP == 5) {
+      principalVal = f5Val ?? f4Val ?? f2Val ?? f1Val ?? f3Val;
+      principalLabel = 'F5 · Inversión Total / Área Total Terreno';
     }
 
     if (json['costo_m2_principal'] != null) {
@@ -195,6 +201,7 @@ class InversionProyectoModel {
       f2: f2Val,
       f3: f3Val,
       f4: f4Val,
+      f5: f5Val,
       costoM2Construccion: f1Val,
       costoM2ConTierra: f2Val,
       costoM2Total: f4Val,
@@ -215,6 +222,7 @@ class InversionProyectoModel {
       case 3:
         return construccion / superficie;
       case 4:
+      case 5:
         return (construccion + terreno + (financieros ?? 0.0)) / superficie;
       default:
         return construccion / superficie;
