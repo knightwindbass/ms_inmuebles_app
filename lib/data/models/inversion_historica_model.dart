@@ -72,6 +72,7 @@ class InversionProyectoModel {
   final double totalInvertido;
   final double? areaBodega;
   final double? areaPatio;
+  final double? areaTerreno;
   final double? areaTotal;
   final double? patioRatio;
   final int formulaPrincipal;
@@ -102,6 +103,7 @@ class InversionProyectoModel {
     required this.totalInvertido,
     this.areaBodega,
     this.areaPatio,
+    this.areaTerreno,
     this.areaTotal,
     this.patioRatio,
     this.formulaPrincipal = 1,
@@ -126,13 +128,14 @@ class InversionProyectoModel {
     final fin = _toNullableDouble(json['financieros'] ?? json['gastos_financieros']);
     final bodega = _toNullableDouble(json['area_bodega'] ?? json['area_bodega_m2']);
     final patio = _toNullableDouble(json['area_patio'] ?? json['area_patio_m2']);
+    final areaTerr = _toNullableDouble(json['area_terreno'] ?? json['area_terreno_m2']);
     final ratio = _toNullableDouble(json['patio_ratio']);
 
     final totalInv = _toDouble(json['total_invertido'] ?? json['total_con_financieros'] ?? (terr + constr + (fin ?? 0.0)));
     
-    // Total de las áreas = Bodega + Patio (o Bodega si Patio no existe)
+    // Total de las áreas = Área Total Terreno (si existe) o Bodega + Patio
     final double? parsedAreaTotal = _toNullableDouble(json['area_total'] ?? json['area_total_m2']);
-    final double areaTot = parsedAreaTotal ?? ((bodega ?? 0.0) + (patio ?? 0.0));
+    final double areaTot = (areaTerr != null && areaTerr > 0) ? areaTerr : (parsedAreaTotal ?? ((bodega ?? 0.0) + (patio ?? 0.0)));
     final double totAreas = areaTot > 0 ? areaTot : (bodega ?? 0.0);
 
     // 4 Fórmulas de cálculo de costo por metro cuadrado ($/m²):
@@ -182,6 +185,7 @@ class InversionProyectoModel {
       totalInvertido: totalInv,
       areaBodega: bodega,
       areaPatio: patio,
+      areaTerreno: areaTerr,
       areaTotal: totAreas > 0 ? totAreas : null,
       patioRatio: ratio ?? (bodega != null && patio != null && bodega > 0 ? patio / bodega : null),
       formulaPrincipal: formulaP,
