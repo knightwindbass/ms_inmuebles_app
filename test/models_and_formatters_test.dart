@@ -1309,7 +1309,7 @@ void main() {
       expect(parsed.ventas.length, equals(1));
       expect(parsed.ventas.first.esVentaBloque, isTrue);
       expect(parsed.ventas.first.cantidadUnidades, equals(12));
-      expect(parsed.ventas.first.inmuebleNombre, contains('Sector M1'));
+      expect(parsed.ventas.first.displayNombre, contains('Sector M1'));
     });
 
     test('DashboardProvider preserva tasa de ocupación exacta y excluye activos vendidos del área total leasable', () async {
@@ -1342,6 +1342,71 @@ void main() {
       expect(provider.kpis?.displayTasaOcupacion, equals(99.11));
       expect(provider.kpis?.displayAreaOcupada, equals(151008.0));
       expect(provider.kpis?.displayAreaTotal, equals(152364.0));
+    });
+  });
+
+  group('Ventas en Bloque y Expediente de Compraventa', () {
+    test('VentaInmuebleModel usa tituloOperacion y parsea unidadesDetalle sin mostrar la primera bodega como título', () {
+      final json = {
+        'id': 12,
+        'inmueble_id': 58,
+        'inmueble_nombre': 'M1 – Bodega 01',
+        'titulo_operacion': 'SECTOR M1-M2-M4',
+        'es_venta_bloque': true,
+        'sector_grupo': 'SECTOR M1-M2-M4',
+        'cantidad_unidades': 2,
+        'unidades_detalle': [
+          {'id': 58, 'nombre': 'M1 – Bodega 01', 'tipo': 'Bodega', 'metraje': 280.0, 'estado': 'Vendido'},
+          {'id': 59, 'nombre': 'M1 – Bodega 02', 'tipo': 'Bodega', 'metraje': 310.5, 'estado': 'Vendido'},
+        ],
+        'comprador_nombre': 'UNIONGLOB CIA. LTDA.',
+        'fecha_venta': '2026-11-06',
+        'precio_venta': 7050000,
+        'superficie_total_calculada': 14435.07,
+        'precio_m2': 488.39,
+      };
+
+      final venta = VentaInmuebleModel.fromJson(json);
+
+      expect(venta.displayNombre, equals('SECTOR M1-M2-M4'));
+      expect(venta.tituloOperacion, equals('SECTOR M1-M2-M4'));
+      expect(venta.inmuebleNombre, equals('M1 – Bodega 01'));
+      expect(venta.esVentaBloque, isTrue);
+      expect(venta.cantidadUnidades, equals(2));
+      expect(venta.unidadesDetalle.length, equals(2));
+      expect(venta.unidadesDetalle[1].nombre, equals('M1 – Bodega 02'));
+      expect(venta.unidadesDetalle[1].metraje, equals(310.5));
+    });
+
+    test('VentaInmuebleModel resuelve título fallback en bloque sin sectorGrupo ni tituloOperacion', () {
+      final json = {
+        'id': 15,
+        'inmueble_id': 99,
+        'inmueble_nombre': 'M1 – Bodega 01',
+        'es_venta_bloque': true,
+        'cantidad_unidades': 3,
+        'comprador_nombre': 'Cliente X',
+        'fecha_venta': '2026-11-10',
+        'precio_venta': 500000,
+      };
+
+      final venta = VentaInmuebleModel.fromJson(json);
+      expect(venta.displayNombre, equals('Venta en Bloque (3 unidades)'));
+    });
+
+    test('VentaInmuebleModel mantiene nombre de inmueble para venta individual', () {
+      final json = {
+        'id': 16,
+        'inmueble_id': 101,
+        'inmueble_nombre': 'Bodega Norte 5',
+        'es_venta_bloque': false,
+        'comprador_nombre': 'Cliente Y',
+        'fecha_venta': '2026-11-12',
+        'precio_venta': 250000,
+      };
+
+      final venta = VentaInmuebleModel.fromJson(json);
+      expect(venta.displayNombre, equals('Bodega Norte 5'));
     });
   });
 }

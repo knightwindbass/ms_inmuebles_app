@@ -75,10 +75,37 @@ class VentaResumenModel {
   }
 }
 
+class VentaUnidadItem {
+  final int id;
+  final String nombre;
+  final String tipo;
+  final double metraje;
+  final String estado;
+
+  VentaUnidadItem({
+    required this.id,
+    required this.nombre,
+    this.tipo = 'Bodega',
+    this.metraje = 0.0,
+    this.estado = 'Vendido',
+  });
+
+  factory VentaUnidadItem.fromJson(Map<String, dynamic> json) {
+    return VentaUnidadItem(
+      id: VentaResumenModel._toInt(json['id']),
+      nombre: json['nombre']?.toString() ?? 'Unidad #${json['id'] ?? ''}',
+      tipo: json['tipo']?.toString() ?? 'Bodega',
+      metraje: VentaResumenModel._toDouble(json['metraje']),
+      estado: json['estado']?.toString() ?? 'Vendido',
+    );
+  }
+}
+
 class VentaInmuebleModel {
   final int id;
   final int inmuebleId;
   final String inmuebleNombre;
+  final String tituloOperacion;
   final String inmuebleTipo;
   final String? inmueblePropietario;
   final String? inmuebleDireccion;
@@ -86,8 +113,10 @@ class VentaInmuebleModel {
   final bool esVentaBloque;
   final String? sectorGrupo;
   final int cantidadUnidades;
+  final List<VentaUnidadItem> unidadesDetalle;
   final String compradorNombre;
   final String? compradorIdentificacion;
+  final String? formaPago;
   final String fechaVenta;
   final double precioVenta;
   final double superficieTotal;
@@ -96,12 +125,16 @@ class VentaInmuebleModel {
   final double precioM2;
   final String? escrituraNumero;
   final String? notaria;
+  final String? inscripcionRegistro;
   final String? observaciones;
+
+  String get displayNombre => tituloOperacion;
 
   VentaInmuebleModel({
     required this.id,
     required this.inmuebleId,
     required this.inmuebleNombre,
+    String? tituloOperacion,
     this.inmuebleTipo = 'Bodega',
     this.inmueblePropietario,
     this.inmuebleDireccion,
@@ -109,8 +142,10 @@ class VentaInmuebleModel {
     this.esVentaBloque = false,
     this.sectorGrupo,
     this.cantidadUnidades = 1,
+    this.unidadesDetalle = const [],
     required this.compradorNombre,
     this.compradorIdentificacion,
+    this.formaPago,
     required this.fechaVenta,
     required this.precioVenta,
     this.superficieTotal = 0.0,
@@ -119,8 +154,11 @@ class VentaInmuebleModel {
     this.precioM2 = 0.0,
     this.escrituraNumero,
     this.notaria,
+    this.inscripcionRegistro,
     this.observaciones,
-  });
+  }) : tituloOperacion = (tituloOperacion != null && tituloOperacion.trim().isNotEmpty)
+            ? tituloOperacion.trim()
+            : inmuebleNombre;
 
   factory VentaInmuebleModel.fromJson(Map<String, dynamic> json) {
     final esBloque = json['es_venta_bloque'] == true ||
@@ -129,23 +167,44 @@ class VentaInmuebleModel {
 
     final sector = json['sector_grupo']?.toString();
     final rawNombre = json['inmueble_nombre']?.toString() ?? 'Inmueble #${json['inmueble_id'] ?? ''}';
-    final displayNombre = (esBloque && sector != null && sector.trim().isNotEmpty)
-        ? '$sector ($rawNombre)'
-        : rawNombre;
+    final cantUnidades = _toInt(json['cantidad_unidades'] ?? 1).clamp(1, 9999);
+
+    final rawTitulo = json['titulo_operacion']?.toString().trim();
+    String resolvedTitulo;
+    if (rawTitulo != null && rawTitulo.isNotEmpty) {
+      resolvedTitulo = rawTitulo;
+    } else if (esBloque && sector != null && sector.trim().isNotEmpty) {
+      resolvedTitulo = sector.trim();
+    } else if (esBloque) {
+      resolvedTitulo = 'Venta en Bloque ($cantUnidades unidades)';
+    } else {
+      resolvedTitulo = rawNombre;
+    }
+
+    final rawUnidades = json['unidades_detalle'];
+    final parsedUnidades = (rawUnidades is List)
+        ? rawUnidades
+            .whereType<Map>()
+            .map((e) => VentaUnidadItem.fromJson(Map<String, dynamic>.from(e)))
+            .toList()
+        : <VentaUnidadItem>[];
 
     return VentaInmuebleModel(
       id: _toInt(json['id']),
       inmuebleId: _toInt(json['inmueble_id']),
-      inmuebleNombre: displayNombre,
+      inmuebleNombre: rawNombre,
+      tituloOperacion: resolvedTitulo,
       inmuebleTipo: json['inmueble_tipo']?.toString() ?? 'Bodega',
       inmueblePropietario: json['inmueble_propietario']?.toString(),
       inmuebleDireccion: json['inmueble_direccion']?.toString(),
       inmuebleCiudad: json['inmueble_ciudad']?.toString(),
       esVentaBloque: esBloque,
       sectorGrupo: sector,
-      cantidadUnidades: _toInt(json['cantidad_unidades'] ?? 1).clamp(1, 9999),
+      cantidadUnidades: parsedUnidades.isNotEmpty ? parsedUnidades.length : cantUnidades,
+      unidadesDetalle: parsedUnidades,
       compradorNombre: json['comprador_nombre']?.toString() ?? 'Comprador no registrado',
       compradorIdentificacion: json['comprador_identificacion']?.toString(),
+      formaPago: json['forma_pago']?.toString(),
       fechaVenta: json['fecha_venta']?.toString() ?? '',
       precioVenta: _toDouble(json['precio_venta']),
       superficieTotal: _toDouble(json['superficie_total_calculada'] ?? json['metraje_total_m2'] ?? json['inmueble_metraje']),
@@ -154,6 +213,7 @@ class VentaInmuebleModel {
       precioM2: _toDouble(json['precio_m2']),
       escrituraNumero: json['escritura_numero']?.toString(),
       notaria: json['notaria']?.toString(),
+      inscripcionRegistro: json['inscripcion_registro']?.toString(),
       observaciones: json['observaciones']?.toString(),
     );
   }

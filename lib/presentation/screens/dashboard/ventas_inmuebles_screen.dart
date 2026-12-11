@@ -7,6 +7,7 @@ import '../../../data/models/venta_inmueble_model.dart';
 import '../../../logic/dashboard_provider.dart';
 import '../../widgets/status_badge.dart';
 import '../inmuebles/inmueble_detail_screen.dart';
+import 'venta_detail_screen.dart';
 
 /// Pantalla Independiente de Inmuebles Vendidos y Reporte de Compraventas (/reportes/ventas).
 class VentasInmueblesScreen extends StatefulWidget {
@@ -40,10 +41,12 @@ class _VentasInmueblesScreenState extends State<VentasInmueblesScreen> {
     final filteredVentas = ventas.where((v) {
       if (_searchQuery.isEmpty) return true;
       final q = _searchQuery.toLowerCase();
-      return v.inmuebleNombre.toLowerCase().contains(q) ||
+      return v.displayNombre.toLowerCase().contains(q) ||
+          v.inmuebleNombre.toLowerCase().contains(q) ||
           v.compradorNombre.toLowerCase().contains(q) ||
           (v.escrituraNumero ?? '').toLowerCase().contains(q) ||
-          (v.sectorGrupo ?? '').toLowerCase().contains(q);
+          (v.sectorGrupo ?? '').toLowerCase().contains(q) ||
+          v.unidadesDetalle.any((u) => u.nombre.toLowerCase().contains(q));
     }).toList();
 
     final filteredUnidades = vendidos.where((i) {
@@ -286,12 +289,12 @@ class _VentasInmueblesScreenState extends State<VentasInmueblesScreen> {
       margin: const EdgeInsets.only(bottom: 12),
       child: InkWell(
         borderRadius: BorderRadius.circular(14),
-        onTap: v.inmuebleId > 0
+        onTap: (v.id > 0 || v.inmuebleId > 0)
             ? () {
                 Navigator.push(
                   context,
                   MaterialPageRoute(
-                    builder: (_) => InmuebleDetailScreen(inmuebleId: v.inmuebleId),
+                    builder: (_) => VentaDetailScreen(venta: v),
                   ),
                 );
               }
@@ -318,7 +321,7 @@ class _VentasInmueblesScreenState extends State<VentasInmueblesScreen> {
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         Text(
-                          v.inmuebleNombre,
+                          v.displayNombre,
                           style: TextStyle(
                             fontSize: 14.5,
                             fontWeight: FontWeight.w700,
