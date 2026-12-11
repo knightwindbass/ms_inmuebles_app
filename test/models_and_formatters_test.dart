@@ -9,9 +9,12 @@ import 'package:ms_inmuebles_app/data/models/inquilino_model.dart';
 import 'package:ms_inmuebles_app/data/models/tenant_perfil_model.dart';
 import 'package:ms_inmuebles_app/data/models/inmueble_model.dart';
 import 'package:ms_inmuebles_app/data/models/deuda_inmobiliaria_model.dart';
+import 'package:ms_inmuebles_app/data/models/venta_inmueble_model.dart';
 import 'package:ms_inmuebles_app/data/repositories/inmuebles_repository.dart';
+import 'package:ms_inmuebles_app/data/repositories/contratos_repository.dart';
 import 'package:ms_inmuebles_app/data/repositories/dashboard_repository.dart';
 import 'package:ms_inmuebles_app/logic/dashboard_provider.dart';
+import 'package:ms_inmuebles_app/logic/contratos_provider.dart';
 import 'package:ms_inmuebles_app/logic/inmuebles_provider.dart';
 import 'package:ms_inmuebles_app/presentation/screens/setup/qr_scanner_screen.dart';
 
@@ -1212,7 +1215,7 @@ void main() {
       expect(desgloseList.disponibles, equals(10));
     });
 
-    test('InmueblesProvider contabiliza correctamente activos vendidos en totalVendidos y totalOtrosEstados', () async {
+    test('InmueblesProvider excluye activos vendidos del inventario comercial activo y permite consultarlos aislados', () async {
       final mockData = [
         InmuebleModel(id: 1, nombre: 'Bodega M1-01', tipo: 'Bodega', valorRentaBase: 1000, estado: 'rentado'),
         InmuebleModel(id: 2, nombre: 'Bodega M1-02', tipo: 'Bodega', valorRentaBase: 1000, estado: 'disponible'),
@@ -1224,10 +1227,89 @@ void main() {
       final provider = InmueblesProvider(_FakeInmueblesRepository(mockData));
       await provider.fetchInmuebles();
 
+      expect(provider.inmuebles.length, equals(3)); // excluye las 2 vendidas de la lista principal
       expect(provider.totalRentados, equals(1));
       expect(provider.totalDisponibles, equals(1));
-      expect(provider.totalOtrosEstados, equals(1)); // solo mantenimiento, no incluye vendidos
-      expect(provider.totalVendidos, equals(2)); // las 2 bodegas vendidas
+      expect(provider.totalOtrosEstados, equals(1)); // solo mantenimiento
+      expect(provider.totalVendidos, equals(0));
+
+      provider.setEstadoFilter('vendido');
+      await Future.delayed(Duration.zero);
+      expect(provider.totalVendidos, equals(2));
+    });
+
+    test('ContratosProvider excluye contratos asociados a inmuebles vendidos', () async {
+      final mockContratos = [
+        ContratoModel.fromJson({
+          "id": 10,
+          "numero_contrato": "CTR-ACTIVO",
+          "fecha_inicio": "2026-01-01",
+          "fecha_fin": "2027-01-01",
+          "valor_pactado": 2500.0,
+          "estado": "vigente",
+          "inquilino": "Cliente Activo",
+          "inmueble_nombre": "Bodega M2-01",
+          "inmueble_estado": "rentado",
+        }),
+        ContratoModel.fromJson({
+          "id": 11,
+          "numero_contrato": "CTR-VENDIDO",
+          "fecha_inicio": "2025-01-01",
+          "fecha_fin": "2026-12-31",
+          "valor_pactado": 3000.0,
+          "estado": "vigente",
+          "inquilino": "Cliente Anterior",
+          "inmueble_nombre": "Bodega M1-01",
+          "inmueble_estado": "vendido",
+        }),
+      ];
+
+      final provider = ContratosProvider(_FakeContratosRepository(mockContratos));
+      await provider.fetchContratos();
+
+      expect(provider.contratos.length, equals(1));
+      expect(provider.contratos.first.numeroContrato, equals('CTR-ACTIVO'));
+      expect(provider.mrr, equals(2500.0));
+    });
+
+    test('ReporteVentasResponse deserializa resumen y ventas en bloque correctamente', () {
+      final json = {
+        "resumen": {
+          "total_ventas_usd": 4500000.0,
+          "total_transacciones": 2,
+          "total_unidades_fisicas_vendidas": 35,
+          "total_m2_vendidos": 14439.0,
+          "precio_promedio_m2": 311.66,
+        },
+        "ventas": [
+          {
+            "id": 1,
+            "inmueble_id": 58,
+            "inmueble_nombre": "M1 - Bodega 01",
+            "es_venta_bloque": 1,
+            "sector_grupo": "Sector M1",
+            "cantidad_unidades": 12,
+            "comprador_nombre": "Corporación Industrial S.A.",
+            "comprador_identificacion": "0990000000001",
+            "fecha_venta": "2026-11-15",
+            "precio_venta": 2500000.0,
+            "superficie_total_calculada": 8000.0,
+            "area_bodega_m2": 6500.0,
+            "area_patio_m2": 1500.0,
+            "precio_m2": 312.50,
+            "escritura_numero": "ESC-2026-110",
+            "notaria": "Notaría 14",
+          }
+        ]
+      };
+
+      final parsed = ReporteVentasResponse.fromJson(json);
+      expect(parsed.resumen.totalVentasUsd, equals(4500000.0));
+      expect(parsed.resumen.totalUnidadesFisicasVendidas, equals(35));
+      expect(parsed.ventas.length, equals(1));
+      expect(parsed.ventas.first.esVentaBloque, isTrue);
+      expect(parsed.ventas.first.cantidadUnidades, equals(12));
+      expect(parsed.ventas.first.inmuebleNombre, contains('Sector M1'));
     });
 
     test('DashboardProvider preserva tasa de ocupación exacta y excluye activos vendidos del área total leasable', () async {
@@ -1278,6 +1360,26 @@ class _FakeDashboardRepository implements DashboardRepository {
 
   @override
   Future<ParetoResumenModel?> getParetoRenta() async => null;
+
+  @override
+  Future<ReporteVentasResponse?> getReporteVentas() async => null;
+
+  @override
+  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
+}
+
+class _FakeContratosRepository implements ContratosRepository {
+  final List<ContratoModel> mockList;
+  _FakeContratosRepository(this.mockList);
+
+  @override
+  Future<List<ContratoModel>> getContratos({
+    String? buscar,
+    String? orden,
+    bool excludeVendidos = true,
+  }) async {
+    return mockList;
+  }
 
   @override
   dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);

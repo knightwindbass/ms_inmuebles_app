@@ -3,6 +3,7 @@ import '../../core/network/api_client.dart';
 import '../models/dashboard_kpi_model.dart';
 import '../models/pareto_model.dart';
 import '../models/tenant_perfil_model.dart';
+import '../models/venta_inmueble_model.dart';
 
 /// Repositorio para consultar métricas e inteligencia de negocio (/dashboard/resumen).
 class DashboardRepository {
@@ -57,6 +58,17 @@ class DashboardRepository {
       final response = await _client.get(ApiConstants.reportesParetoRenta);
       if (response is Map<String, dynamic>) {
         return ParetoResumenModel.fromJson(response);
+      }
+    } catch (_) {}
+    return null;
+  }
+
+  /// Consulta el reporte independiente de Inmuebles Vendidos / Compraventas (/reportes/ventas)
+  Future<ReporteVentasResponse?> getReporteVentas() async {
+    try {
+      final response = await _client.get(ApiConstants.reportesVentas);
+      if (response is Map<String, dynamic>) {
+        return ReporteVentasResponse.fromJson(response);
       }
     } catch (_) {}
     return null;

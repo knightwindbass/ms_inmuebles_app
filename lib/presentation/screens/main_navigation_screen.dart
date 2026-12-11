@@ -11,6 +11,7 @@ import 'tenant_setup_screen.dart';
 import 'dashboard/deuda_dashboard_screen.dart';
 import 'dashboard/pareto_top_ten_screen.dart';
 import 'dashboard/terrenos_dashboard_screen.dart';
+import 'dashboard/ventas_inmuebles_screen.dart';
 
 /// Contenedor principal con barra de navegación inferior minimalista.
 class MainNavigationScreen extends StatefulWidget {
@@ -276,7 +277,26 @@ class _MainNavigationScreenState extends State<MainNavigationScreen> {
                 ),
                 const SizedBox(height: 10),
 
-                // 4. CRUCE OPERATIVO: FLUJO NETO
+                // 4. HERRAMIENTA: INMUEBLES VENDIDOS (COMPRAVENTAS)
+                _buildToolCard(
+                  context: context,
+                  title: 'Inmuebles Vendidos (Compraventas)',
+                  subtitle: 'Reporte independiente de activos vendidos, bloques y escrituras',
+                  badgeText: 'Desincorporados',
+                  icon: Icons.sell_rounded,
+                  accentColor: const Color(0xFF7E22CE),
+                  isDark: isDark,
+                  onTap: () {
+                    Navigator.pop(ctx);
+                    Navigator.push(
+                      context,
+                      MaterialPageRoute(builder: (_) => const VentasInmueblesScreen()),
+                    );
+                  },
+                ),
+                const SizedBox(height: 10),
+
+                // 5. CRUCE OPERATIVO: FLUJO NETO
                 _buildToolCard(
                   context: context,
                   title: 'Flujo Financiero Neto (Rentas vs Deuda)',

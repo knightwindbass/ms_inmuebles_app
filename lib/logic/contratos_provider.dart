@@ -69,8 +69,9 @@ class ContratosProvider extends ChangeNotifier {
         buscar: _searchQuery.isNotEmpty ? _searchQuery : null,
         orden: _selectedOrden,
       );
-      _sortContratos(fetched);
-      _contratos = fetched;
+      final activos = fetched.where((c) => !c.isInmuebleVendido).toList();
+      _sortContratos(activos);
+      _contratos = activos;
       _isLoading = false;
       notifyListeners();
     } catch (e) {

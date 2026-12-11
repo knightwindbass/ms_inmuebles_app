@@ -71,6 +71,7 @@ class ContratoModel {
   final int? inquilinoId;
   final String? inmuebleNombre;
   final int? inmuebleId;
+  final String? inmuebleEstado;
   final double? metraje;
   final String? propietario;
   final String? emailInquilino; // Correo de Contacto
@@ -96,6 +97,7 @@ class ContratoModel {
     this.inquilinoId,
     this.inmuebleNombre,
     this.inmuebleId,
+    this.inmuebleEstado,
     this.metraje,
     this.propietario,
     this.emailInquilino,
@@ -109,6 +111,16 @@ class ContratoModel {
   bool get isVigente {
     final clean = estado.trim().toLowerCase();
     return clean == 'vigente' || clean == 'activo' || clean == 'activa';
+  }
+
+  /// Indica si el contrato pertenece a un inmueble ya vendido/enajenado
+  bool get isInmuebleVendido {
+    final inmEst = (inmuebleEstado ?? '').trim().toLowerCase();
+    final contEst = estado.trim().toLowerCase();
+    return inmEst == 'vendido' ||
+        inmEst == 'enajenado' ||
+        contEst == 'finalizado_por_venta' ||
+        contEst.contains('vendid');
   }
 
   /// Indica si el contrato ha concluido o expirado acorde a su fecha efectiva o estado
@@ -625,6 +637,7 @@ class ContratoModel {
       inquilinoId: parsedInquilinoId,
       inmuebleNombre: inmName,
       inmuebleId: parsedInmuebleId,
+      inmuebleEstado: (json['inmueble_estado'] ?? json['estado_inmueble'] ?? (json['inmueble'] is Map ? json['inmueble']['estado'] : null))?.toString().toLowerCase(),
       metraje: parsedMetraje,
       propietario: json['propietario']?.toString(),
       emailInquilino: inqEmail,

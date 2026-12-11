@@ -13,6 +13,7 @@ class ApiConstants {
   static const String pasivosProyectos = '/pasivos/proyectos';
   static const String pasivosFlujoNeto = '/pasivos/flujo-neto';
   static const String inversionesHistoricas = '/inversiones/historicas';
+  static const String reportesVentas = '/reportes/ventas';
   static const String appVersion = '/app/version';
 
   // Control de Versión Local Instalada en el Dispositivo

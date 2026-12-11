@@ -3,6 +3,7 @@ import '../data/models/dashboard_kpi_model.dart';
 import '../data/models/inmueble_model.dart';
 import '../data/models/pareto_model.dart';
 import '../data/models/tenant_perfil_model.dart';
+import '../data/models/venta_inmueble_model.dart';
 import '../data/repositories/dashboard_repository.dart';
 import '../data/repositories/inmuebles_repository.dart';
 
@@ -16,6 +17,9 @@ class DashboardProvider extends ChangeNotifier {
   TenantPerfilModel? _tenantPerfil;
   ParetoResumenModel? _paretoFullReport;
   bool _isLoadingPareto = false;
+  ReporteVentasResponse? _reporteVentas;
+  List<InmuebleModel> _vendidosInmuebles = [];
+  bool _isLoadingVentas = false;
   bool _isLoading = false;
   String? _errorMessage;
   int? _selectedPadreId;
@@ -28,6 +32,9 @@ class DashboardProvider extends ChangeNotifier {
   ParetoResumenModel? get paretoTopTen => _kpis?.paretoTopTen ?? _paretoFullReport;
   ParetoResumenModel? get paretoFullReport => _paretoFullReport ?? _kpis?.paretoTopTen;
   bool get isLoadingPareto => _isLoadingPareto;
+  ReporteVentasResponse? get reporteVentas => _reporteVentas;
+  List<InmuebleModel> get vendidosInmuebles => _vendidosInmuebles;
+  bool get isLoadingVentas => _isLoadingVentas;
   bool get isLoading => _isLoading;
   String? get errorMessage => _errorMessage;
   int? get selectedPadreId => _selectedPadreId;
@@ -52,6 +59,32 @@ class DashboardProvider extends ChangeNotifier {
     _isLoadingPareto = false;
     notifyListeners();
     return _paretoFullReport ?? _kpis?.paretoTopTen;
+  }
+
+  /// Obtiene el reporte independiente de Inmuebles Vendidos / Compraventas (/reportes/ventas)
+  Future<void> fetchReporteVentas({bool forceRefresh = false}) async {
+    if (!forceRefresh && _reporteVentas != null) {
+      return;
+    }
+    _isLoadingVentas = true;
+    notifyListeners();
+    try {
+      final results = await Future.wait([
+        _repository.getReporteVentas(),
+        if (_inmueblesRepository != null)
+          _inmueblesRepository!.getInmuebles(estado: 'vendido').catchError((_) => <InmuebleModel>[])
+        else
+          Future.value(<InmuebleModel>[]),
+      ]);
+      final rep = results[0] as ReporteVentasResponse?;
+      final inms = results[1] as List<InmuebleModel>;
+      if (rep != null) {
+        _reporteVentas = rep;
+      }
+      _vendidosInmuebles = inms;
+    } catch (_) {}
+    _isLoadingVentas = false;
+    notifyListeners();
   }
 
   /// Obtiene métricas aisladas para una categoría o tipología específica

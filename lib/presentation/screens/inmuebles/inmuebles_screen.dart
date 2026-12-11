@@ -121,8 +121,10 @@ class _InmueblesScreenState extends State<InmueblesScreen> {
             padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
             child: Row(
               children: [
-                // Filtros de Estado (f_estado)
-                ...ApiConstants.estadosInmueble.map((estado) {
+                // Filtros de Estado operativo (excluye vendido, que ahora tiene su propio módulo)
+                ...ApiConstants.estadosInmueble
+                    .where((e) => e != ApiConstants.estadoVendido)
+                    .map((estado) {
                   final isSelected = provider.selectedEstado?.toLowerCase() == estado.toLowerCase();
                   final stateColor = AppTheme.getColorForEstado(estado);
                   return Padding(

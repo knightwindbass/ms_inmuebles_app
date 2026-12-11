@@ -152,7 +152,8 @@ class InmueblesProvider extends ChangeNotifier {
 
     try {
       final isFilterTerreno = _selectedTipo?.toLowerCase() == 'terreno';
-      _inmuebles = await _repository.getInmuebles(
+      final isFilterVendido = _selectedEstado?.toLowerCase() == 'vendido';
+      final rawInmuebles = await _repository.getInmuebles(
         estado: _selectedEstado,
         tipo: _selectedTipo,
         excludeTipo: isFilterTerreno ? null : 'Terreno',
@@ -161,6 +162,7 @@ class InmueblesProvider extends ChangeNotifier {
         padreId: _selectedPadreId,
         orden: _selectedOrden,
       );
+      _inmuebles = isFilterVendido ? rawInmuebles : rawInmuebles.where((i) => !i.isVendido).toList();
       _isLoading = false;
       notifyListeners();
     } catch (e) {

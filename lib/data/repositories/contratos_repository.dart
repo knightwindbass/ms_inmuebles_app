@@ -11,10 +11,12 @@ class ContratosRepository {
   Future<List<ContratoModel>> getContratos({
     String? buscar,
     String? orden,
+    bool excludeVendidos = true,
   }) async {
     final queryParams = <String, dynamic>{};
     if (buscar != null && buscar.trim().isNotEmpty) queryParams['buscar'] = buscar.trim();
     if (orden != null && orden.trim().isNotEmpty) queryParams['orden'] = orden.trim();
+    if (excludeVendidos) queryParams['exclude_vendidos'] = '1';
 
     final response = await _client.get(
       ApiConstants.contratos,
